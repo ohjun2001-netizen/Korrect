@@ -4,6 +4,7 @@ import '../models/scenario_model.dart';
 import '../services/api_service.dart';
 import 'scenario_screen.dart';
 import 'progress_screen.dart';
+import 'vocab_prep_screen.dart';
 import 'pronunciation_practice_screen.dart';
 import 'tutorial_screen.dart';
 
@@ -99,8 +100,8 @@ class _HomeScreenState extends State<HomeScreen> {
           decoration: const BoxDecoration(
             gradient: LinearGradient(
               colors: [
-                Color(0xFFFF9500),
-                Color(0xFFFFC107),
+                Color(0xFFFF9500), // Orange
+                Color(0xFFFFC107), // Yellow
               ],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
@@ -217,17 +218,11 @@ class _ScenarioCardState extends State<_ScenarioCard> {
   Color _getCardColor(String scenarioId) {
     switch (scenarioId) {
       case 'hospital':
-        return const Color(0xFF4DD8F0);
+        return const Color(0xFF4DD8F0); // Bright cyan blue
       case 'bank':
-        return const Color(0xFFFFD600);
+        return const Color(0xFFFFD600); // Pure saturated yellow
       case 'immigration':
-        return const Color(0xFFC97EE8);
-      case 'school':
-        return const Color(0xFF7BD389);
-      case 'restaurant':
-        return const Color(0xFFFF9F7F);
-      case 'mart':
-        return const Color(0xFF8EC5FF);
+        return const Color(0xFFC97EE8); // Rich lavender
       default:
         return const Color(0xFFF5F5F5);
     }
@@ -236,17 +231,11 @@ class _ScenarioCardState extends State<_ScenarioCard> {
   Color _getShadowColor(String scenarioId) {
     switch (scenarioId) {
       case 'hospital':
-        return const Color(0xFF2BA8C0);
+        return const Color(0xFF2BA8C0); // Darker cyan
       case 'bank':
-        return const Color(0xFFC9A800);
+        return const Color(0xFFC9A800); // Darker yellow
       case 'immigration':
-        return const Color(0xFFA05EC0);
-      case 'school':
-        return const Color(0xFF4EA65D);
-      case 'restaurant':
-        return const Color(0xFFD67355);
-      case 'mart':
-        return const Color(0xFF5F9BDA);
+        return const Color(0xFFA05EC0); // Darker purple
       default:
         return Colors.grey.shade400;
     }
@@ -280,7 +269,7 @@ class _ScenarioCardState extends State<_ScenarioCard> {
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 150),
-      transform: Matrix4.translationValues(0, _isPressed ? -4 : 0, 0),
+      transform: Matrix4.identity()..translate(0, _isPressed ? -4 : 0),
       transformAlignment: Alignment.center,
       decoration: BoxDecoration(
         color: cardColor,
@@ -305,7 +294,7 @@ class _ScenarioCardState extends State<_ScenarioCard> {
             Navigator.push(
               context,
               MaterialPageRoute(
-                builder: (_) => ScenarioScreen(scenario: widget.scenario),
+                builder: (_) => VocabPrepScreen(scenario: widget.scenario),
               ),
             );
           },
@@ -315,7 +304,15 @@ class _ScenarioCardState extends State<_ScenarioCard> {
             padding: const EdgeInsets.all(20.0),
             child: Row(
               children: [
-                Text(emoji, style: const TextStyle(fontSize: 44)),
+                // Emoji icon
+                Text(
+                  widget.scenario.id == 'hospital'
+                      ? '🏥'
+                      : widget.scenario.id == 'bank'
+                          ? '🏦'
+                          : '🛂',
+                  style: const TextStyle(fontSize: 44),
+                ),
                 const SizedBox(width: 16),
                 Expanded(
                   child: Column(

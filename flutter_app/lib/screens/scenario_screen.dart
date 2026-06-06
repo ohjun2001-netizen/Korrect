@@ -495,8 +495,8 @@ class _ScenarioScreenState extends State<ScenarioScreen> {
               ),
             ),
           ],
-          flexibleSpace: const DecoratedBox(
-            decoration: BoxDecoration(
+          flexibleSpace: Container(
+            decoration: const BoxDecoration(
               gradient: LinearGradient(
                 colors: [
                   Color(0xFFFF9500),
