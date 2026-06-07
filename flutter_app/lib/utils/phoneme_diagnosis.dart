@@ -135,7 +135,7 @@ const _vowelTip = {
 };
 const _vowelPair = {'ㅓ': 'ㅗ', 'ㅗ': 'ㅓ', 'ㅡ': 'ㅜ', 'ㅜ': 'ㅡ'};
 
-/// 목표 단어와 인식된 단어를 비교해 음소 혼동을 진단한다.
+/// 목표 단어와 인식된 단어를 비교해 음소 혼동 가능성을 찾는다.
 /// 같으면(정확히 인식) null, 인식 실패/빈값이면 null(신호 부족).
 PhonemeConfusion? diagnoseConfusion(String target, String recognized) {
   final t = _normalize(target);
@@ -155,7 +155,7 @@ PhonemeConfusion? diagnoseConfusion(String target, String recognized) {
           _consonantFamily[tc] == _consonantFamily[rc]) {
         return PhonemeConfusion(
           description:
-              '"$target"을(를) "$recognized"처럼 발음한 것 같아요 ($tc → $rc).',
+              '음성인식에는 "$target"이 "$recognized"처럼 들어왔어요 ($tc → $rc).',
           tip: _consonantTip(tc) ?? 'ㄱ/ㅋ/ㄲ처럼 소리의 세기를 구분해보세요.',
           phoneme: tc,
         );

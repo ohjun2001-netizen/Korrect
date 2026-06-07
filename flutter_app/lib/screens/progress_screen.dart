@@ -3,6 +3,7 @@ import '../constants.dart';
 import '../services/progress_service.dart';
 import '../utils/pronunciation_guidance.dart';
 import '../utils/score_band.dart';
+import '../utils/target_pronunciation_points.dart';
 import 'word_drill_screen.dart';
 
 class ProgressScreen extends StatefulWidget {
@@ -580,6 +581,13 @@ class _TurnRecordCard extends StatelessWidget {
         if (_pronunciationScore != null) MapEntry('발음', _pronunciationScore!),
       ];
 
+  List<String> get _practicePoints {
+    if (turn.practicePoints.isNotEmpty) return turn.practicePoints;
+    return targetPronunciationPoints(turn.text)
+        .map((point) => point.title)
+        .toList();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -638,6 +646,30 @@ class _TurnRecordCard extends StatelessWidget {
               ],
             ),
           ],
+          if (_practicePoints.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final point in _practicePoints)
+                  Chip(
+                    avatar: const Icon(
+                      Icons.tips_and_updates_outlined,
+                      size: 14,
+                      color: Color(0xFF1982C4),
+                    ),
+                    label: Text(point),
+                    labelStyle: const TextStyle(
+                      color: Color(0xFF1982C4),
+                      fontSize: 12,
+                    ),
+                    backgroundColor: const Color(0xFFEAF6FF),
+                    side: const BorderSide(color: Color(0xFF90CAF9)),
+                  ),
+              ],
+            ),
+          ],
           if (turn.wordRecords.isNotEmpty) ...[
             const SizedBox(height: 8),
             Wrap(
@@ -669,7 +701,7 @@ class _PracticeGuideSection extends StatelessWidget {
         const Align(
           alignment: Alignment.centerLeft,
           child: Text(
-            '교정 가이드',
+            '복습 추천',
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.bold,
@@ -712,6 +744,15 @@ class _PracticeGuideCard extends StatelessWidget {
           Text(
             '"${guide.word}" 다시 3번 따라 말하기 ($scoreText)',
             style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '낮게 들렸거나 다시 확인하면 좋은 단어예요. 아래 내용은 목표 단어 소리 기준의 복습 포인트예요.',
+            style: TextStyle(
+              fontSize: 11,
+              color: Colors.grey[600],
+              height: 1.3,
+            ),
           ),
           const SizedBox(height: 8),
           ...guide.tips.map(

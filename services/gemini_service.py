@@ -181,6 +181,72 @@ DEFAULT_SYSTEM_PROMPT = """
 """
 
 
+SCENARIO_LEARNING_MATERIALS = {
+    "hospital": {
+        "verbs": ["아파요", "예약했어요", "주세요", "열이 나요", "기침해요"],
+        "nouns": ["머리", "배", "목", "약", "진료", "검사"],
+        "sentences": ["머리가 아파요.", "배가 아파요.", "목이 아파요.", "약 주세요.", "진료 예약했어요."],
+    },
+    "mart": {
+        "verbs": ["사요", "찾아요", "주세요", "있어요", "얼마예요"],
+        "nouns": ["우유", "물", "빵", "오이", "과자", "봉투"],
+        "sentences": ["우유 어디에 있어요?", "물 하나 주세요.", "오이 얼마예요?", "봉투 주세요.", "이거 사고 싶어요."],
+    },
+    "bank": {
+        "verbs": ["바꾸고 싶어요", "만들고 싶어요", "보내고 싶어요", "필요해요"],
+        "nouns": ["돈", "계좌", "카드", "신분증", "원화", "환전"],
+        "sentences": ["돈을 바꾸고 싶어요.", "계좌를 만들고 싶어요.", "카드가 필요해요.", "신분증 있어요.", "원화로 바꿔 주세요."],
+    },
+    "school": {
+        "verbs": ["배워요", "읽어요", "써요", "물어봐요", "친해지고 싶어요"],
+        "nouns": ["선생님", "친구", "숙제", "교실", "책", "공부"],
+        "sentences": ["선생님께 물어봐요.", "숙제를 했어요.", "책을 읽어요.", "친구와 친해지고 싶어요.", "한국어를 배워요."],
+    },
+    "restaurant": {
+        "verbs": ["주세요", "먹고 싶어요", "주문할게요", "빼 주세요", "계산할게요"],
+        "nouns": ["물", "밥", "김치", "비빔밥", "고기", "계산"],
+        "sentences": ["물 주세요.", "비빔밥 하나 주세요.", "고기 빼 주세요.", "계산할게요.", "이거 먹고 싶어요."],
+    },
+    "immigration": {
+        "verbs": ["연장하고 싶어요", "신청해요", "필요해요", "예약했어요"],
+        "nouns": ["비자", "여권", "서류", "예약", "체류", "신청서"],
+        "sentences": ["비자를 연장하고 싶어요.", "어떤 서류가 필요해요?", "예약했어요.", "여권 여기 있어요.", "신청서를 주세요."],
+    },
+}
+
+
+FALLBACK_REPLY_TEMPLATES = [
+    "좋아요. 준비한 문장으로 다시 말해볼까요? 😊",
+    "잘했어요. 이번에는 이 문장으로 또박또박 말해봐요.",
+    "괜찮아요. 수업에서 준비한 표현으로 한 번 더 해볼게요.",
+    "좋은 시도예요. 짧고 쉬운 문장으로 다시 연습해봐요.",
+]
+
+
+def _material_prompt(scenario: str) -> str:
+    material = SCENARIO_LEARNING_MATERIALS.get(scenario)
+    if not material:
+        return ""
+
+    verbs = ", ".join(material["verbs"])
+    nouns = ", ".join(material["nouns"])
+    sentences = "\n".join(f"- {sentence}" for sentence in material["sentences"])
+    return f"""
+
+[수업 준비 자료 - 반드시 우선 활용]
+아이는 대화 전에 아래 표현을 먼저 연습했다.
+동사/표현: {verbs}
+명사: {nouns}
+기본문장:
+{sentences}
+
+[힌트 생성 규칙]
+- **힌트:** 는 가능하면 위 기본문장 중 하나를 그대로 사용한다.
+- 기본문장이 어색한 상황이면 위 동사/명사를 조합한 아주 쉬운 문장만 사용한다.
+- 새로운 어려운 단어를 만들지 말고, 준비 자료 안의 표현을 대화에서 다시 쓰게 유도한다.
+"""
+
+
 def _build_history(history: list[dict]) -> list:
     """프론트에서 받은 history를 Gemini API 형식으로 변환."""
     gemini_history = []
@@ -218,7 +284,8 @@ def chat(scenario: str, user_text: str, history: list[dict], prosody_feedback: s
     """
     genai.configure(api_key=settings.gemini_api_key)
 
-    system_prompt = SYSTEM_PROMPTS.get(scenario, DEFAULT_SYSTEM_PROMPT)
+    material_prompt = _material_prompt(scenario)
+    system_prompt = SYSTEM_PROMPTS.get(scenario, DEFAULT_SYSTEM_PROMPT) + material_prompt
 
     model = genai.GenerativeModel(
         model_name=settings.gemini_model,
@@ -228,6 +295,8 @@ def chat(scenario: str, user_text: str, history: list[dict], prosody_feedback: s
     message = user_text
     if prosody_feedback:
         message = f"[발음 피드백: {prosody_feedback}]\n{user_text}"
+    if material_prompt:
+        message = f"{message}\n\n[중요] 다음 힌트는 수업 준비 자료의 기본문장을 우선 사용해줘."
 
     chat_session = model.start_chat(history=_build_history(history))
     response = chat_session.send_message(message)
@@ -352,5 +421,15 @@ FALLBACK_CHAT = {
 
 def fallback_chat(scenario: str, turn_index: int = 0) -> dict:
     """Return a local response when Gemini is unavailable or quota-limited."""
+    material = SCENARIO_LEARNING_MATERIALS.get(scenario)
+    if material:
+        sentences = material["sentences"]
+        hint = sentences[turn_index % len(sentences)]
+        lead = FALLBACK_REPLY_TEMPLATES[turn_index % len(FALLBACK_REPLY_TEMPLATES)]
+        return {
+            "reply": f"{lead}\n\n**힌트:** {hint}",
+            "hint": hint,
+            "hint_ru": None,
+        }
     options = FALLBACK_CHAT.get(scenario) or FALLBACK_CHAT["hospital"]
     return options[turn_index % len(options)]

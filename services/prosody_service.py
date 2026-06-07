@@ -567,9 +567,9 @@ def _assess_profile_reliability(features: dict) -> tuple[bool, str | None]:
     syllables = features.get("syllable_count", 0) or 0
     hnr = features.get("hnr_mean")
     # HNR이 낮으면 배음 구조가 약함 = 말소리가 아니라 소음/잡음
-    if hnr is not None and hnr < 2.0:
+    if hnr is not None and hnr < 1.0:
         return False, "audio_unclear"
-    if voiced is None or voiced < 0.35:
+    if voiced is None or voiced < 0.25:
         return False, "audio_unclear"
     if syllables < 1:
         return False, "too_short"
@@ -831,8 +831,10 @@ def analyze(user_audio_bytes: bytes, ref_audio_bytes: bytes) -> dict:
     slope_result = compute_pitch_slope_score(user_pitch, ref_pitch)
 
     composite = round(
-        (pitch_result["score"] + rhythm_result["score"]
-         + stress_result["score"] + mfcc_result["score"]) / 4.0,
+        pitch_result["score"] * 0.40
+        + rhythm_result["score"] * 0.20
+        + stress_result["score"] * 0.20
+        + mfcc_result["score"] * 0.20,
         1,
     )
 

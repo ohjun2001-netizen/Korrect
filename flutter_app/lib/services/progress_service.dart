@@ -49,6 +49,7 @@ class TurnRecord {
   final double? mfccScore;
   final double? voiceScore;
   final double? vowelScore;
+  final List<String> practicePoints;
   final List<WordRecord> wordRecords;
   final DateTime date;
 
@@ -62,6 +63,7 @@ class TurnRecord {
     this.mfccScore,
     this.voiceScore,
     this.vowelScore,
+    this.practicePoints = const [],
     this.wordRecords = const [],
     required this.date,
   });
@@ -76,6 +78,7 @@ class TurnRecord {
         'mfccScore': mfccScore,
         'voiceScore': voiceScore,
         'vowelScore': vowelScore,
+        'practicePoints': practicePoints,
         'wordRecords': wordRecords.map((w) => w.toJson()).toList(),
         'date': date.toIso8601String(),
       };
@@ -106,6 +109,10 @@ class TurnRecord {
       vowelScore: json['vowelScore'] != null
           ? (json['vowelScore'] as num).toDouble()
           : null,
+      practicePoints: (json['practicePoints'] as List?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          const [],
       wordRecords: wordsRaw == null
           ? const []
           : wordsRaw

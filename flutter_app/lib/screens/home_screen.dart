@@ -2,10 +2,9 @@ import 'package:flutter/material.dart';
 import '../constants.dart';
 import '../models/scenario_model.dart';
 import '../services/api_service.dart';
-import 'scenario_screen.dart';
 import 'progress_screen.dart';
-import 'vocab_prep_screen.dart';
 import 'pronunciation_practice_screen.dart';
+import 'scenario_prep_screen.dart';
 import 'tutorial_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -249,16 +248,12 @@ class _ScenarioCardState extends State<_ScenarioCard> {
         return '환전해요';
       case 'immigration':
         return '체류를 신청해요';
-      case 'school':
-        return '학교 생활을 연습해요';
-      case 'restaurant':
-        return '주문하고 요청해요';
-      case 'mart':
-        return '물건을 찾고 계산해요';
       default:
         return widget.scenario.description;
     }
   }
+
+  bool get _isQaRecommended => widget.scenario.id == 'bank';
 
   @override
   Widget build(BuildContext context) {
@@ -294,7 +289,7 @@ class _ScenarioCardState extends State<_ScenarioCard> {
             Navigator.push(
               context,
               MaterialPageRoute(
-                builder: (_) => VocabPrepScreen(scenario: widget.scenario),
+                builder: (_) => ScenarioPrepScreen(scenario: widget.scenario),
               ),
             );
           },
@@ -304,15 +299,7 @@ class _ScenarioCardState extends State<_ScenarioCard> {
             padding: const EdgeInsets.all(20.0),
             child: Row(
               children: [
-                // Emoji icon
-                Text(
-                  widget.scenario.id == 'hospital'
-                      ? '🏥'
-                      : widget.scenario.id == 'bank'
-                          ? '🏦'
-                          : '🛂',
-                  style: const TextStyle(fontSize: 44),
-                ),
+                Text(emoji, style: const TextStyle(fontSize: 44)),
                 const SizedBox(width: 16),
                 Expanded(
                   child: Column(
@@ -336,6 +323,30 @@ class _ScenarioCardState extends State<_ScenarioCard> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
+                      if (_isQaRecommended) ...[
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.85),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: Colors.black.withValues(alpha: 0.08),
+                            ),
+                          ),
+                          child: const Text(
+                            'QA 추천: 단어 → 문장 → 대화 → 기록',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF1982C4),
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -355,9 +366,15 @@ class _ScenarioCardState extends State<_ScenarioCard> {
                       },
                     ),
                     const SizedBox(width: 8),
-                    const _CardIconButton(
+                    _CardIconButton(
                       icon: Icons.play_arrow_rounded,
                       tooltip: '학습 시작',
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => ScenarioPrepScreen(scenario: widget.scenario),
+                        ),
+                      ),
                     ),
                   ],
                 ),

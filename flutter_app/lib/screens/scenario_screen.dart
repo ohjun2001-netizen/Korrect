@@ -9,6 +9,7 @@ import '../services/progress_service.dart';
 import '../widgets/record_button.dart';
 import '../widgets/pitch_chart.dart';
 import '../utils/score_band.dart';
+import '../utils/target_pronunciation_points.dart';
 import 'progress_screen.dart';
 import 'result_screen.dart';
 
@@ -210,8 +211,15 @@ class _ScenarioScreenState extends State<ScenarioScreen> {
 
   Future<void> _stopAndProcess() async {
     if (_recordingStartTime != null &&
-        DateTime.now().difference(_recordingStartTime!).inMilliseconds < 1000) {
-      _showSnackBar('1초 이상 말해 주세요.');
+        DateTime.now().difference(_recordingStartTime!).inMilliseconds < 1500) {
+      await AudioService.stopRecording();
+      if (mounted) {
+        setState(() {
+          _isRecording = false;
+          _isLoading = false;
+        });
+      }
+      _showSnackBar('조금 더 길게 말해볼까요? 한 문장을 끝까지 말하면 더 잘 인식돼요.');
       return;
     }
 
@@ -259,11 +267,12 @@ class _ScenarioScreenState extends State<ScenarioScreen> {
   void _handleResult(ProcessResult result) {
     final p = result.prosody;
     // 신호가 또렷하지 않으면(소음·무음·너무 짧음) 점수를 보류하고 집계에서 제외한다.
-    final reliable = p?.reliable ?? true;
+    final sttText = result.stt.text.trim();
+    final hasRecognizedText = sttText.isNotEmpty;
+    final reliable = (p?.reliable ?? true) && hasRecognizedText;
     final scoreForSummary = result.prosody?.profileScore ?? result.totalScore;
 
     setState(() {
-      final sttText = result.stt.text.trim();
       final refAudioUrl = sttText.isNotEmpty
           ? '${AppConstants.baseUrl}/api/tts?text=${Uri.encodeComponent(sttText)}'
           : null;
@@ -282,55 +291,62 @@ class _ScenarioScreenState extends State<ScenarioScreen> {
       ));
     });
 
-    // 신뢰할 수 없는 턴은 점수/세부지표를 누적하지 않는다 (평균 오염 방지).
-    if (reliable) {
-      if (scoreForSummary != null) {
-        _totalScore += scoreForSummary;
-        _scoreCount++;
-      }
-
-      final currentTurnWords = <WordRecord>[];
-      for (final word in result.stt.words) {
-        final text = word.word.trim();
-        if (text.isEmpty) continue;
-        final record = WordRecord(
-          word: text,
-          score: word.score,
-          vowelScore: p?.profileVowelScore, // 발화 단위 게이트
-          formantF1: word.formantF1, // 단어 단위 포먼트
-          formantF2: word.formantF2,
-        );
-        _wordRecords.add(record);
-        currentTurnWords.add(record);
-      }
-      _turnRecords.add(TurnRecord(
-        turnNumber: _turnIndex + 1,
-        text: result.stt.text.trim(),
-        totalScore: scoreForSummary,
-        profileScore: p?.profileScore,
-        intonationScore: p?.profileIntonationScore,
-        rhythmScore: p?.profileRhythmScore,
-        mfccScore: p?.profileMfccScore,
-        voiceScore: p?.profileVoiceScore,
-        vowelScore: p?.profileVowelScore,
-        wordRecords: currentTurnWords,
-        date: DateTime.now(),
-      ));
-      if (p?.profileScore != null) {
-        _profileTotal += p!.profileScore!;
-        _profileScoreCount++;
-      }
-      _accumulateMetric(p?.profileIntonationScore, (v) => _intonationTotal += v, () => _intonationCount++);
-      _accumulateMetric(p?.profileRhythmScore, (v) => _rhythmTotal += v, () => _rhythmCount++);
-      _accumulateMetric(p?.profileMfccScore, (v) => _mfccTotal += v, () => _mfccCount++);
-      _accumulateMetric(p?.profileVoiceScore, (v) => _voiceTotal += v, () => _voiceCount++);
-      _accumulateMetric(p?.profileStressScore, (v) => _stressTotal += v, () => _stressCount++);
-      _accumulateMetric(p?.profileVowelScore, (v) => _vowelTotal += v, () => _vowelCount++);
-      _accumulateMetric(p?.profileSyllableScore, (v) => _syllableTotal += v, () => _syllableCount++);
-      _accumulateMetric(p?.profileSlopeScore, (v) => _slopeTotal += v, () => _slopeCount++);
+    if (!reliable) {
+      _scrollToBottom();
+      _showSnackBar('이번 녹음은 점수에 넣지 않았어요. 조금 더 또렷하게 다시 말해볼까요?');
+      return;
     }
 
-    _history.add({'role': 'user', 'text': result.stt.text});
+    // 신뢰할 수 없는 턴은 점수/세부지표를 누적하지 않는다 (평균 오염 방지).
+    if (scoreForSummary != null) {
+      _totalScore += scoreForSummary;
+      _scoreCount++;
+    }
+
+    final currentTurnWords = <WordRecord>[];
+    for (final word in result.stt.words) {
+      final text = word.word.trim();
+      if (text.isEmpty) continue;
+      final record = WordRecord(
+        word: text,
+        score: word.score,
+        vowelScore: p?.profileVowelScore, // 발화 단위 게이트
+        formantF1: word.formantF1, // 단어 단위 포먼트
+        formantF2: word.formantF2,
+      );
+      _wordRecords.add(record);
+      currentTurnWords.add(record);
+    }
+    _turnRecords.add(TurnRecord(
+      turnNumber: _turnIndex + 1,
+      text: sttText,
+      totalScore: scoreForSummary,
+      profileScore: p?.profileScore,
+      intonationScore: p?.profileIntonationScore,
+      rhythmScore: p?.profileRhythmScore,
+      mfccScore: p?.profileMfccScore,
+      voiceScore: p?.profileVoiceScore,
+      vowelScore: p?.profileVowelScore,
+      practicePoints: targetPronunciationPoints(sttText)
+          .map((point) => point.title)
+          .toList(),
+      wordRecords: currentTurnWords,
+      date: DateTime.now(),
+    ));
+    if (p?.profileScore != null) {
+      _profileTotal += p!.profileScore!;
+      _profileScoreCount++;
+    }
+    _accumulateMetric(p?.profileIntonationScore, (v) => _intonationTotal += v, () => _intonationCount++);
+    _accumulateMetric(p?.profileRhythmScore, (v) => _rhythmTotal += v, () => _rhythmCount++);
+    _accumulateMetric(p?.profileMfccScore, (v) => _mfccTotal += v, () => _mfccCount++);
+    _accumulateMetric(p?.profileVoiceScore, (v) => _voiceTotal += v, () => _voiceCount++);
+    _accumulateMetric(p?.profileStressScore, (v) => _stressTotal += v, () => _stressCount++);
+    _accumulateMetric(p?.profileVowelScore, (v) => _vowelTotal += v, () => _vowelCount++);
+    _accumulateMetric(p?.profileSyllableScore, (v) => _syllableTotal += v, () => _syllableCount++);
+    _accumulateMetric(p?.profileSlopeScore, (v) => _slopeTotal += v, () => _slopeCount++);
+
+    _history.add({'role': 'user', 'text': sttText});
 
     setState(() {
       _messages.add(_ChatMessage(
@@ -724,6 +740,13 @@ class _MessageBubbleState extends State<_MessageBubble> {
     return widget.message.prosodyFeedback;
   }
 
+  List<TargetPronunciationPoint> get _targetPoints {
+    if (widget.message.isAi || widget.message.text.trim().isEmpty) {
+      return const [];
+    }
+    return targetPronunciationPoints(widget.message.text);
+  }
+
   @override
   void dispose() {
     _player?.dispose();
@@ -806,7 +829,7 @@ class _MessageBubbleState extends State<_MessageBubble> {
                       : Text(
                           widget.message.text,
                           style: TextStyle(
-                            color: isAi ? Colors.black87 : Colors.white,
+                            color: isAi ? Colors.black87 : Colors.black87,
                             fontSize: 16,
                           ),
                         ),
@@ -904,8 +927,6 @@ class _MessageBubbleState extends State<_MessageBubble> {
               ),
             ),
           ],
-          // 점수와 '일치하는' 격려 문구만 보여준다 (배지가 낮은데 칭찬하는 모순 방지).
-          // 점수가 없으면(보류/실패) 백엔드 피드백을 그대로 사용.
           if (!isAi && _feedbackText != null) ...[
             const SizedBox(height: 6),
             Container(
@@ -925,11 +946,82 @@ class _MessageBubbleState extends State<_MessageBubble> {
                   ),
                   const SizedBox(width: 6),
                   Flexible(
-                    child: Text(
-                      _feedbackText!,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: Colors.blue[900],
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '녹음 결과 피드백',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.blue[900],
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '점수와 음성인식 결과를 바탕으로 한 짧은 피드백이에요.',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Colors.blue[800],
+                            height: 1.25,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          _feedbackText!,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: Colors.blue[900],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          if (!isAi && _targetPoints.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Container(
+              constraints: const BoxConstraints(maxWidth: 360),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFEAF6FF),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFF90CAF9)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    '발화 문장 기반 연습 포인트',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF1982C4),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '방금 말한 내용을 기준으로 고른 연습 포인트예요. 정확한 음소 오류 판정은 아니에요.',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: Colors.blueGrey[600],
+                      height: 1.25,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  ..._targetPoints.map(
+                    (point) => Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Text(
+                        '${point.title}: ${point.guide}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Colors.black87,
+                          height: 1.3,
+                        ),
                       ),
                     ),
                   ),
@@ -1266,17 +1358,17 @@ class _ColoredWordsText extends StatelessWidget {
   const _ColoredWordsText({required this.words});
 
   Color _wordColor(double? score) {
-    if (score == null) return Colors.white;
-    if (score >= 70) return Colors.greenAccent[100]!;
-    if (score >= 40) return Colors.amberAccent[100]!;
-    return Colors.redAccent[100]!;
+    if (score == null) return Colors.black87;
+    if (score >= 70) return Colors.black87;
+    if (score >= 40) return Colors.black87;
+    return Colors.black87;
   }
 
   @override
   Widget build(BuildContext context) {
     return RichText(
       text: TextSpan(
-        style: const TextStyle(color: Colors.white, fontSize: 16),
+        style: const TextStyle(color: Colors.black87, fontSize: 16),
         children: [
           for (final w in words)
             TextSpan(
