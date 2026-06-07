@@ -39,7 +39,9 @@ class AudioService {
         sampleRate: 16000,
         numChannels: 1,
         androidConfig: AndroidRecordConfig(
-          useLegacy: true,
+          // WAV(PCM)은 AudioRecord 백엔드에서만 지원됨. 레거시 MediaRecorder는
+          // 압축 코덱만 가능해서 useLegacy:true면 녹음이 깨짐 → false 유지.
+          useLegacy: false,
           manageBluetooth: false,
           audioSource: AndroidAudioSource.mic,
         ),

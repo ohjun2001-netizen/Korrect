@@ -281,7 +281,7 @@ class _PracticeGuideSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          '교정 가이드',
+          '복습 추천',
           style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.bold,
@@ -323,6 +323,15 @@ class _PracticeGuideCard extends StatelessWidget {
           Text(
             '"${guide.word}" 다시 3번 따라 말하기 ($scoreText)',
             style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '낮게 들렸거나 다시 확인하면 좋은 단어예요. 아래 내용은 목표 단어 소리 기준의 복습 포인트예요.',
+            style: TextStyle(
+              fontSize: 11,
+              color: Colors.grey[600],
+              height: 1.3,
+            ),
           ),
           const SizedBox(height: 8),
           ...guide.tips.map(

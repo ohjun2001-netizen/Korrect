@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import '../constants.dart';
 import '../models/scenario_model.dart';
 import '../services/api_service.dart';
-import 'scenario_screen.dart';
 import 'progress_screen.dart';
 import 'pronunciation_practice_screen.dart';
+import 'scenario_prep_screen.dart';
 import 'tutorial_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -99,8 +99,8 @@ class _HomeScreenState extends State<HomeScreen> {
           decoration: const BoxDecoration(
             gradient: LinearGradient(
               colors: [
-                Color(0xFFFF9500),
-                Color(0xFFFFC107),
+                Color(0xFFFF9500), // Orange
+                Color(0xFFFFC107), // Yellow
               ],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
@@ -217,17 +217,11 @@ class _ScenarioCardState extends State<_ScenarioCard> {
   Color _getCardColor(String scenarioId) {
     switch (scenarioId) {
       case 'hospital':
-        return const Color(0xFF4DD8F0);
+        return const Color(0xFF4DD8F0); // Bright cyan blue
       case 'bank':
-        return const Color(0xFFFFD600);
+        return const Color(0xFFFFD600); // Pure saturated yellow
       case 'immigration':
-        return const Color(0xFFC97EE8);
-      case 'school':
-        return const Color(0xFF7BD389);
-      case 'restaurant':
-        return const Color(0xFFFF9F7F);
-      case 'mart':
-        return const Color(0xFF8EC5FF);
+        return const Color(0xFFC97EE8); // Rich lavender
       default:
         return const Color(0xFFF5F5F5);
     }
@@ -236,17 +230,11 @@ class _ScenarioCardState extends State<_ScenarioCard> {
   Color _getShadowColor(String scenarioId) {
     switch (scenarioId) {
       case 'hospital':
-        return const Color(0xFF2BA8C0);
+        return const Color(0xFF2BA8C0); // Darker cyan
       case 'bank':
-        return const Color(0xFFC9A800);
+        return const Color(0xFFC9A800); // Darker yellow
       case 'immigration':
-        return const Color(0xFFA05EC0);
-      case 'school':
-        return const Color(0xFF4EA65D);
-      case 'restaurant':
-        return const Color(0xFFD67355);
-      case 'mart':
-        return const Color(0xFF5F9BDA);
+        return const Color(0xFFA05EC0); // Darker purple
       default:
         return Colors.grey.shade400;
     }
@@ -260,16 +248,12 @@ class _ScenarioCardState extends State<_ScenarioCard> {
         return '환전해요';
       case 'immigration':
         return '체류를 신청해요';
-      case 'school':
-        return '학교 생활을 연습해요';
-      case 'restaurant':
-        return '주문하고 요청해요';
-      case 'mart':
-        return '물건을 찾고 계산해요';
       default:
         return widget.scenario.description;
     }
   }
+
+  bool get _isQaRecommended => widget.scenario.id == 'bank';
 
   @override
   Widget build(BuildContext context) {
@@ -280,7 +264,7 @@ class _ScenarioCardState extends State<_ScenarioCard> {
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 150),
-      transform: Matrix4.translationValues(0, _isPressed ? -4 : 0, 0),
+      transform: Matrix4.identity()..translate(0, _isPressed ? -4 : 0),
       transformAlignment: Alignment.center,
       decoration: BoxDecoration(
         color: cardColor,
@@ -305,7 +289,7 @@ class _ScenarioCardState extends State<_ScenarioCard> {
             Navigator.push(
               context,
               MaterialPageRoute(
-                builder: (_) => ScenarioScreen(scenario: widget.scenario),
+                builder: (_) => ScenarioPrepScreen(scenario: widget.scenario),
               ),
             );
           },
@@ -339,6 +323,30 @@ class _ScenarioCardState extends State<_ScenarioCard> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
+                      if (_isQaRecommended) ...[
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.85),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: Colors.black.withValues(alpha: 0.08),
+                            ),
+                          ),
+                          child: const Text(
+                            'QA 추천: 단어 → 문장 → 대화 → 기록',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF1982C4),
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -358,9 +366,15 @@ class _ScenarioCardState extends State<_ScenarioCard> {
                       },
                     ),
                     const SizedBox(width: 8),
-                    const _CardIconButton(
+                    _CardIconButton(
                       icon: Icons.play_arrow_rounded,
                       tooltip: '학습 시작',
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => ScenarioPrepScreen(scenario: widget.scenario),
+                        ),
+                      ),
                     ),
                   ],
                 ),

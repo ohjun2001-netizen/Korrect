@@ -12,10 +12,21 @@ class ApiService {
         .timeout(const Duration(seconds: 10));
 
     if (response.statusCode == 200) {
+      const hidden = {'school', 'restaurant', 'mart'};
+      const order = ['hospital', 'bank', 'immigration'];
       final data = jsonDecode(utf8.decode(response.bodyBytes));
-      return (data['scenarios'] as List)
+      final scenarios = (data['scenarios'] as List)
           .map((e) => Scenario.fromJson(e as Map<String, dynamic>))
+          .where((s) => !hidden.contains(s.id))
           .toList();
+      scenarios.sort((a, b) {
+        final ai = order.indexOf(a.id);
+        final bi = order.indexOf(b.id);
+        final ai2 = ai < 0 ? order.length : ai;
+        final bi2 = bi < 0 ? order.length : bi;
+        return ai2.compareTo(bi2);
+      });
+      return scenarios;
     }
     throw Exception('시나리오 불러오기 실패 (${response.statusCode})');
   }
