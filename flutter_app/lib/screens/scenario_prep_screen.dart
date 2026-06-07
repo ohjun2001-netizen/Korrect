@@ -55,10 +55,21 @@ class _ScenarioPrepScreenState extends State<ScenarioPrepScreen> {
 
   bool get _isQaRecommended => widget.scenario.id == 'bank';
 
+  bool get _bothSelected => _selectedNoun != null && _selectedVerb != null;
+
+  bool get _isCombinationValid {
+    final noun = _selectedNoun;
+    final verb = _selectedVerb;
+    if (noun == null || verb == null) return false;
+    final set = learningSetForScenario(widget.scenario.id, widget.scenario.title);
+    return set.isValidCombination(noun, verb);
+  }
+
   String? get _builtSentence {
     final noun = _selectedNoun;
     final verb = _selectedVerb;
     if (noun == null || verb == null) return null;
+    if (!_isCombinationValid) return null;
     return _combineSentence(noun, verb);
   }
 
@@ -72,10 +83,13 @@ class _ScenarioPrepScreenState extends State<ScenarioPrepScreen> {
   String _subjectParticle(String noun) => _hasFinalConsonant(noun) ? '이' : '가';
   String _objectParticle(String noun) => _hasFinalConsonant(noun) ? '을' : '를';
 
+  // 자동사: 명사 선택을 무시하고 동사 자체만 문장으로 출력.
+  static const _intransitiveVerbs = {'열이 나요', '기침해요'};
+
   String _combineSentence(String noun, String verb) {
     final v = verb.replaceAll('.', '').trim();
+    if (_intransitiveVerbs.contains(v)) return '$v.';
     if (v == '주세요') return '$noun 주세요.';
-    if (v == '열이 나요') return '열이 나요.';
     if (v == '있어요') return '$noun 어디에 있어요?';
     if (v == '아파요') return '$noun${_subjectParticle(noun)} 아파요.';
     if (v == '필요해요') return '$noun${_subjectParticle(noun)} 필요해요.';
@@ -201,6 +215,7 @@ class _ScenarioPrepScreenState extends State<ScenarioPrepScreen> {
                 selectedNoun: _selectedNoun,
                 selectedVerb: _selectedVerb,
                 builtSentence: _builtSentence,
+                showInvalidWarning: _bothSelected && !_isCombinationValid,
                 onPractice: (sentence) {
                   Navigator.push(
                     context,
@@ -409,6 +424,7 @@ class _SentenceBuilderSection extends StatefulWidget {
   final String? selectedNoun;
   final String? selectedVerb;
   final String? builtSentence;
+  final bool showInvalidWarning;
   final void Function(String) onPractice;
   final VoidCallback onSentenceBuilt;
 
@@ -416,6 +432,7 @@ class _SentenceBuilderSection extends StatefulWidget {
     required this.selectedNoun,
     required this.selectedVerb,
     required this.builtSentence,
+    required this.showInvalidWarning,
     required this.onPractice,
     required this.onSentenceBuilt,
   });
@@ -472,29 +489,57 @@ class _SentenceBuilderSectionState extends State<_SentenceBuilderSection> {
               ],
             ),
             const SizedBox(height: 12),
-            Text(
-              sentence ?? '위의 칩을 골라 문장을 만들어보세요.',
-              style: TextStyle(
-                fontSize: sentence == null ? 14 : 18,
-                fontWeight: sentence == null ? FontWeight.w500 : FontWeight.w900,
-                color: sentence == null ? Colors.black54 : Colors.black87,
-              ),
-            ),
-            if (sentence != null) ...[
-              const SizedBox(height: 12),
-              Align(
-                alignment: Alignment.centerRight,
-                child: ElevatedButton.icon(
-                  onPressed: () => widget.onPractice(sentence),
-                  icon: const Icon(Icons.mic_rounded, size: 18),
-                  label: const Text('이 문장 연습'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(AppConstants.accentColor),
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
-                  ),
+            if (widget.showInvalidWarning) ...[
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF3E0),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFFFB74D)),
+                ),
+                child: const Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.warning_amber_rounded, size: 18, color: Color(0xFFF57C00)),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '이 조합은 자연스럽지 않아요.\n다른 단어 조합을 선택해보세요.',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: Color(0xFF8D4B00),
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
+            ] else ...[
+              Text(
+                sentence ?? '위의 칩을 골라 문장을 만들어보세요.',
+                style: TextStyle(
+                  fontSize: sentence == null ? 14 : 18,
+                  fontWeight: sentence == null ? FontWeight.w500 : FontWeight.w900,
+                  color: sentence == null ? Colors.black54 : Colors.black87,
+                ),
+              ),
+              if (sentence != null) ...[
+                const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: ElevatedButton.icon(
+                    onPressed: () => widget.onPractice(sentence),
+                    icon: const Icon(Icons.mic_rounded, size: 18),
+                    label: const Text('이 문장 연습'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(AppConstants.accentColor),
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+                    ),
+                  ),
+                ),
+              ],
             ],
           ],
         ),
